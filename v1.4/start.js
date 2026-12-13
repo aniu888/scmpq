@@ -1,3 +1,16 @@
+function scr_decode_name(ptr) {
+	try {
+		var heap = (typeof HEAPU8 !== 'undefined') ? HEAPU8 : ((typeof Module !== 'undefined' && Module && Module.HEAPU8) ? Module.HEAPU8 : null);
+		if (!heap || !ptr) return '';
+		var start = ptr | 0, end = start, cap = Math.min(heap.length, start + 256);
+		while (end < cap && heap[end] !== 0) end++;
+		var bytes = heap.subarray(start, end);
+		if (!bytes.length) return '';
+		try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) {}
+		try { var s = new TextDecoder('gbk').decode(bytes); if (s) return s; } catch (e) {}
+		var out = ''; for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]); return out;
+	} catch (e) { return ''; }
+}
 /*
  * Replay value mappings: _replay_get_value(x):
  * 
@@ -698,7 +711,7 @@ function update_info_bar(frame) {
         
         if (!first_frame_played) {
 	        set_map_name(UTF8ToString(_replay_get_value(5)));
-	        var _nick = UTF8ToString(_player_get_value(players[i], C_NICK));
+	        var _nick = scr_decode_name(_player_get_value(players[i], C_NICK));
 	        if (window.__scrNamesOrdered && window.__scrNamesOrdered[i]) _nick = window.__scrNamesOrdered[i];
 	        set_nick(		i + 1, _nick);
 	        set_color(		i + 1, _player_get_value(players[i], C_COLOR));
@@ -715,7 +728,7 @@ function update_info_bar(frame) {
 
         if (!hud_state.names[i]) {
             hud_state.names[i] = (window.__scrNamesOrdered && window.__scrNamesOrdered[i])
-                || UTF8ToString(_player_get_value(players[i], C_NICK));
+                || scr_decode_name(_player_get_value(players[i], C_NICK));
         }
         hud_state.rows[i] = {
             name: hud_state.names[i],
