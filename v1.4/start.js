@@ -1764,6 +1764,8 @@ function fetch_one_bytes(url, cb, attempt) {
 		retry();
 	};
 	req.onerror = retry;
+	req.ontimeout = retry;
+	req.timeout = 25000;
 	req.open("GET", url, true);
 	req.send();
 }
