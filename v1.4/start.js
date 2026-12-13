@@ -1756,22 +1756,24 @@ function fetch_one_bytes(url, cb, attempt) {
 }
 function fetch_bytes_chunked(url, count, cb) {
 	if (count <= 1) { fetch_one_bytes(url, cb); return; }
-	var parts = new Array(count), done = 0, failed = false;
-	for (var k = 0; k < count; k++) {
-		(function(kk) {
-			fetch_one_bytes(url + "." + kk, function(buf) {
-				if (buf === null) { failed = true; } else { parts[kk] = buf; }
-				done += 1;
-				if (done !== count) return;
-				if (failed) { cb(null); return; }
-				var total = 0;
-				for (var j = 0; j < count; j++) { total += parts[j].byteLength; }
-				var out = new Uint8Array(total), off = 0;
-				for (var j2 = 0; j2 < count; j2++) { out.set(new Uint8Array(parts[j2]), off); off += parts[j2].byteLength; }
-				cb(out.buffer);
-			});
-		})(k);
-	}
+	var parts = new Array(count), idx = 0;
+	var next = function() {
+		if (idx >= count) {
+			var total = 0;
+			for (var j = 0; j < count; j++) { total += parts[j].byteLength; }
+			var out = new Uint8Array(total), off = 0;
+			for (var j2 = 0; j2 < count; j2++) { out.set(new Uint8Array(parts[j2]), off); off += parts[j2].byteLength; }
+			cb(out.buffer);
+			return;
+		}
+		var k = idx++;
+		fetch_one_bytes(url + "." + k, function(buf) {
+			if (buf === null) { cb(null); return; }
+			parts[k] = buf;
+			next();
+		});
+	};
+	next();
 }
 function fetch_default_mpqs() {
 	if (is_fetching_default_mpqs || has_all_files()) return;
