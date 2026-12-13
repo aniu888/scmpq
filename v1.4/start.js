@@ -1769,24 +1769,31 @@ function fetch_one_bytes(url, cb, attempt) {
 }
 function fetch_bytes_chunked(url, count, cb) {
 	if (count <= 1) { fetch_one_bytes(url, cb); return; }
-	var parts = new Array(count), idx = 0;
-	var next = function() {
-		if (idx >= count) {
-			var total = 0;
-			for (var j = 0; j < count; j++) { total += parts[j].byteLength; }
-			var out = new Uint8Array(total), off = 0;
-			for (var j2 = 0; j2 < count; j2++) { out.set(new Uint8Array(parts[j2]), off); off += parts[j2].byteLength; }
-			cb(out.buffer);
-			return;
-		}
-		var k = idx++;
-		fetch_one_bytes(url + "." + k, function(buf) {
-			if (buf === null) { cb(null); return; }
-			parts[k] = buf;
-			next();
-		});
+	var parts = new Array(count), started = 0, done = 0, failed = false;
+	var nm = url.split('/').pop();
+	var CONC = 3;
+	var fin = function() {
+		var total = 0; for (var j = 0; j < count; j++) { total += parts[j].byteLength; }
+		var out = new Uint8Array(total), off = 0;
+		for (var j2 = 0; j2 < count; j2++) { out.set(new Uint8Array(parts[j2]), off); off += parts[j2].byteLength; }
+		cb(out.buffer);
 	};
-	next();
+	var launch = function() {
+		while (!failed && started < count && (started - done) < CONC) {
+			(function(kk) {
+				started++;
+				fetch_one_bytes(url + "." + kk, function(buf) {
+					done++;
+					if (buf === null) { if (!failed) { failed = true; cb(null); } return; }
+					parts[kk] = buf;
+					try { update_mpq_loading_status(nm + ": " + done + "/" + count); } catch (e) {}
+					if (done === count) { fin(); return; }
+					launch();
+				});
+			})(started);
+		}
+	};
+	launch();
 }
 function fetch_default_mpqs() {
 	if (is_fetching_default_mpqs || has_all_files()) return;
