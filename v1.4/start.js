@@ -1737,14 +1737,20 @@ function load_mpq_from_db() {
 	}
 }
 
-function fetch_one_bytes(url, cb) {
+function fetch_one_bytes(url, cb, attempt) {
+	attempt = attempt || 0;
 	var req = new XMLHttpRequest();
 	req.responseType = "arraybuffer";
+	var retry = function() {
+		if (attempt < 5) { setTimeout(function() { fetch_one_bytes(url, cb, attempt + 1); }, 800 + attempt * 1200); }
+		else { cb(null); }
+	};
 	req.onreadystatechange = function() {
 		if (req.readyState !== XMLHttpRequest.DONE) return;
-		cb(req.status === 200 ? req.response : null);
+		if (req.status === 200) { cb(req.response); return; }
+		retry();
 	};
-	req.onerror = function() { cb(null); };
+	req.onerror = retry;
 	req.open("GET", url, true);
 	req.send();
 }
